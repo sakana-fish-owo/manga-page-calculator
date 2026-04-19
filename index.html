@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>漫畫頁數比例計算機</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0f0e0c;
+    --surface: #1a1916;
+    --card: #201f1b;
+    --border: #2e2c27;
+    --accent: #d4a843;
+    --accent-dim: #a07c2a;
+    --accent-glow: rgba(212,168,67,0.15);
+    --text-primary: #ede8dc;
+    --text-secondary: #8a8375;
+    --text-muted: #4a4840;
+    --red: #c0392b;
+    --green: #4a7c59;
+
+    --seg-1: #c9534f;
+    --seg-2: #d4854a;
+    --seg-3: #c9a83c;
+    --seg-4: #5a9e7a;
+    --seg-5: #4a7ab5;
+    --seg-6: #7a5ab5;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: 'Noto Serif TC', serif;
+    min-height: 100vh;
+    padding: 2rem 1.5rem;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 50% 0%, rgba(212,168,67,0.06) 0%, transparent 60%),
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 39px,
+        rgba(255,255,255,0.015) 39px,
+        rgba(255,255,255,0.015) 40px
+      );
+  }
+
+  .container {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+    position: relative;
+  }
+  .header::before {
+    content: '';
+    display: block;
+    width: 3px;
+    height: 48px;
+    background: var(--accent);
+    margin: 0 auto 1.2rem;
+    box-shadow: 0 0 12px var(--accent);
+  }
+  .header h1 {
+    font-size: 1.4rem;
+    font-weight: 900;
+    letter-spacing: 0.25em;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(212,168,67,0.4);
+  }
+  .header p {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    margin-top: 0.4rem;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Card */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--accent);
+    opacity: 0.6;
+  }
+
+  .card-title {
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Input Row */
+  .input-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .input-group {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex: 1;
+    min-width: 160px;
+  }
+
+  .input-group label {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .number-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-primary);
+    font-family: 'Space Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    width: 100px;
+    padding: 0.4rem 0.6rem;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .number-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+  /* Hide spinner */
+  .number-input::-webkit-inner-spin-button,
+  .number-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .number-input[type=number] { -moz-appearance: textfield; }
+
+  /* Mode selector */
+  .mode-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 200px;
+  }
+  .mode-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    letter-spacing: 0.12em;
+    font-family: 'Space Mono', monospace;
+  }
+  .mode-buttons {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .mode-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-secondary);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 0.78rem;
+    padding: 0.4rem 0.8rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex: 1;
+    text-align: center;
+  }
+  .mode-btn:hover {
+    border-color: var(--accent-dim);
+    color: var(--accent);
+  }
+  .mode-btn.active {
+    background: var(--accent-glow);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Constraint notice */
+  .notice {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+    margin-top: 0.8rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--surface);
+    border-left: 2px solid var(--text-muted);
+    border-radius: 0 3px 3px 0;
+    transition: all 0.3s;
+  }
+  .notice.visible {
+    border-left-color: var(--accent-dim);
+    color: var(--text-secondary);
+  }
+
+  /* Result card */
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+  }
+
+  .result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.8rem 1.2rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-title {
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .base-info {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--accent-dim);
+  }
+
+  /* Visual bar */
+  .bar-container {
+    padding: 1.2rem 1.2rem 0.6rem;
+  }
+
+  .bar-track {
+    height: 28px;
+    border-radius: 3px;
+    display: flex;
+    overflow: hidden;
+    gap: 2px;
+    background: var(--surface);
+    padding: 2px;
+  }
+
+  .bar-seg {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+    position: relative;
+    min-width: 0;
+  }
+
+  .bar-labels {
+    display: flex;
+    gap: 2px;
+    margin-top: 4px;
+  }
+
+  .bar-label-item {
+    font-size: 0.55rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--text-muted);
+    text-align: center;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* Segments table */
+  .segments {
+    padding: 0.6rem 1.2rem 1.2rem;
+  }
+
+  .seg-row {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .seg-row:last-child { border-bottom: none; }
+
+  .seg-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .seg-name {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    flex: 1;
+  }
+
+  .seg-sub {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+    display: block;
+    margin-top: 1px;
+  }
+
+  .seg-ratio {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    width: 60px;
+    text-align: right;
+  }
+
+  .seg-pages {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    width: 56px;
+    text-align: right;
+  }
+
+  .seg-unit {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    width: 20px;
+  }
+
+  /* Total row */
+  .total-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1.2rem;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    font-family: 'Space Mono', monospace;
+  }
+  .total-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    color: var(--text-muted);
+  }
+  .total-value {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  /* Mode: 4-page special */
+  .four-page-note {
+    font-size: 0.72rem;
+    color: var(--accent-dim);
+    font-family: 'Space Mono', monospace;
+    padding: 0.6rem 1.2rem;
+    background: rgba(212,168,67,0.06);
+    border-bottom: 1px solid var(--border);
+    display: none;
+  }
+  .four-page-note.visible { display: block; }
+
+  /* Footnote */
+  .footnote {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+    line-height: 1.6;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+  }
+  .footnote strong {
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  /* Utils */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 1.5rem 0;
+  }
+
+  .tag {
+    display: inline-block;
+    font-size: 0.6rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.1em;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-muted);
+    vertical-align: middle;
+    margin-left: 0.4rem;
+  }
+
+  /* Error state */
+  .error-msg {
+    font-size: 0.75rem;
+    color: var(--red);
+    font-family: 'Space Mono', monospace;
+    padding: 0.5rem 0;
+    display: none;
+  }
+  .error-msg.visible { display: block; }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    body { padding: 1.5rem 1rem; }
+    .input-row { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>漫畫頁數比例計算機</h1>
+    <p>MANGA PAGE RATIO CALCULATOR</p>
+  </div>
+
+  <!-- Input Card -->
+  <div class="card">
+    <div class="card-title">INPUT</div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>目標頁數</label>
+        <input class="number-input" type="number" id="totalPages" value="24" min="1" max="9999" />
+        <span style="font-size:0.8rem;color:var(--text-muted)">頁</span>
+      </div>
+      <div class="mode-group">
+        <div class="mode-label">頁數限制條件</div>
+        <div class="mode-buttons">
+          <button class="mode-btn active" data-mode="max" title="不能超出：取最接近的8倍數（往下）">不超出</button>
+          <button class="mode-btn" data-mode="min" title="不能少於：取最接近的8倍數（往上）">不少於</button>
+          <button class="mode-btn" data-mode="exact" title="直接使用輸入頁數計算">直接用</button>
+        </div>
+      </div>
+    </div>
+    <div class="notice" id="notice">— 請選擇限制條件 —</div>
+    <div class="error-msg" id="errorMsg">頁數請輸入正整數</div>
+  </div>
+
+  <!-- Result Card -->
+  <div class="result-card">
+    <div class="result-header">
+      <div class="result-title">RESULT</div>
+      <div class="base-info" id="baseInfo">—</div>
+    </div>
+    <div class="four-page-note" id="fourPageNote">
+      ⚠ 4頁極短篇模式：省略「開頭」與「後話」
+    </div>
+    <div class="bar-container">
+      <div class="bar-track" id="barTrack"></div>
+      <div class="bar-labels" id="barLabels"></div>
+    </div>
+    <div class="segments" id="segments"></div>
+    <div class="total-row">
+      <div class="total-label">計算基礎頁數</div>
+      <div><span class="total-value" id="totalValue">—</span> <span style="font-size:0.75rem;color:var(--text-muted)">頁</span></div>
+    </div>
+  </div>
+
+  <!-- Footnote -->
+  <div class="footnote">
+    <strong>比例說明</strong><br><br>
+    一般情況（≥8頁）：開頭 : 起始 : 衝突 : 轉圜 : 結局 : 後話 = <strong>1 : 2 : 6 : 4 : 2 : 1</strong>（以16為基礎單位）<br><br>
+    4頁極短篇：省略開頭與後話，起始 : 衝突 : 轉圜 : 結局 = <strong>0.5 : 1.5 : 1 : 1</strong><br><br>
+    <strong>不超出模式</strong>：取不超過目標頁數的最大8倍數（如46頁 → 40頁）<br>
+    <strong>不少於模式</strong>：取不小於目標頁數的最小8倍數（如150頁 → 152頁）<br>
+    <strong>直接用模式</strong>：直接以輸入值計算，不做8倍數對齊
+  </div>
+
+</div>
+
+<script>
+  // ─── Constants ───────────────────────────────────────────────
+  const SEGMENTS_FULL = [
+    { key: 'intro',    name: '開頭', sub: '封面・前情提要',   ratio: 1,  color: 'var(--seg-6)' },
+    { key: 'rising',   name: '起始', sub: '四行詩「起」',      ratio: 2,  color: 'var(--seg-2)' },
+    { key: 'conflict', name: '衝突', sub: '四行詩「承」',      ratio: 6,  color: 'var(--seg-3)' },
+    { key: 'turn',     name: '轉圜', sub: '四行詩「轉」',      ratio: 4,  color: 'var(--seg-4)' },
+    { key: 'end',      name: '結局', sub: '四行詩「合」',      ratio: 2,  color: 'var(--seg-5)' },
+    { key: 'epilogue', name: '後話', sub: '備用・補充',        ratio: 1,  color: 'var(--seg-1)' },
+  ];
+
+  const SEGMENTS_FOUR = [
+    { key: 'rising',   name: '起始', sub: '四行詩「起」',      ratio: 0.5, color: 'var(--seg-2)' },
+    { key: 'conflict', name: '衝突', sub: '四行詩「承」',      ratio: 1.5, color: 'var(--seg-3)' },
+    { key: 'turn',     name: '轉圜', sub: '四行詩「轉」',      ratio: 1,   color: 'var(--seg-4)' },
+    { key: 'end',      name: '結局', sub: '四行詩「合」',      ratio: 1,   color: 'var(--seg-5)' },
+  ];
+
+  // ─── State ───────────────────────────────────────────────────
+  let currentMode = 'max';
+
+  // ─── Logic ───────────────────────────────────────────────────
+
+  function nearestEightMultiple(n, mode) {
+    if (mode === 'exact') return n;
+    if (n <= 0) return 0;
+    if (mode === 'max') {
+      // 小於8頁時，直接用4頁模式
+      if (n < 8) return 4;
+      return Math.floor(n / 8) * 8;
+    } else {
+      // 往上取最近的8倍數，最小為8
+      const result = Math.ceil(n / 8) * 8;
+      return result < 8 ? 8 : result;
+    }
+  }
+
+  function calcPages(base, segments) {
+    const totalRatio = segments.reduce((s, seg) => s + seg.ratio, 0);
+    // Distribute pages, keeping track of remainders to fill up to base
+    let allocated = segments.map(seg => ({
+      ...seg,
+      pages: Math.floor(base * seg.ratio / totalRatio),
+      frac: (base * seg.ratio / totalRatio) % 1
+    }));
+    let remainder = base - allocated.reduce((s, a) => s + a.pages, 0);
+    // Distribute remainder to highest fractional parts
+    allocated.sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < remainder; i++) allocated[i].pages += 1;
+    // Restore original order
+    const order = segments.map(s => s.key);
+    allocated.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+    return allocated;
+  }
+
+  function modeNotice(mode, input, base) {
+    if (mode === 'exact') return `直接使用 ${input} 頁計算`;
+    if (mode === 'max') {
+      if (base === 4) return `不超出 ${input} 頁 → 8頁以下，改用4頁極短篇比例`;
+      return `不超出 ${input} 頁 → 使用最近8倍數：${base} 頁`;
+    }
+    if (mode === 'min') return `不少於 ${input} 頁 → 使用最近8倍數：${base} 頁`;
+  }
+
+  // ─── Render ──────────────────────────────────────────────────
+
+  function render() {
+    const raw = parseInt(document.getElementById('totalPages').value, 10);
+    const noticeEl = document.getElementById('notice');
+    const errorEl = document.getElementById('errorMsg');
+
+    if (!raw || raw < 1 || isNaN(raw)) {
+      errorEl.classList.add('visible');
+      noticeEl.classList.remove('visible');
+      return;
+    }
+    errorEl.classList.remove('visible');
+
+    // Determine base
+    const base = nearestEightMultiple(raw, currentMode);
+
+    const isFourMode = base === 4;
+    const segments = isFourMode ? SEGMENTS_FOUR : SEGMENTS_FULL;
+    const allocated = calcPages(base, segments);
+    const totalRatio = segments.reduce((s, s2) => s + s2.ratio, 0);
+
+    // Notice
+    const noticeText = modeNotice(currentMode, raw, base);
+    noticeEl.textContent = noticeText;
+    noticeEl.classList.add('visible');
+
+    // Base info
+    document.getElementById('baseInfo').textContent = `基礎比例：${segments.map(s => s.ratio).join(' : ')}`;
+
+    // Four page note
+    document.getElementById('fourPageNote').classList.toggle('visible', isFourMode);
+
+    // Total
+    document.getElementById('totalValue').textContent = base;
+
+    // Bar
+    const barTrack = document.getElementById('barTrack');
+    const barLabels = document.getElementById('barLabels');
+    barTrack.innerHTML = '';
+    barLabels.innerHTML = '';
+
+    allocated.forEach(seg => {
+      const pct = (seg.pages / base * 100).toFixed(2);
+      const bar = document.createElement('div');
+      bar.className = 'bar-seg';
+      bar.style.width = pct + '%';
+      bar.style.background = seg.color;
+      bar.title = `${seg.name}：${seg.pages} 頁`;
+      barTrack.appendChild(bar);
+
+      const lbl = document.createElement('div');
+      lbl.className = 'bar-label-item';
+      lbl.style.width = pct + '%';
+      lbl.textContent = seg.name;
+      lbl.style.color = seg.color;
+      barLabels.appendChild(lbl);
+    });
+
+    // Segment rows
+    const segContainer = document.getElementById('segments');
+    segContainer.innerHTML = '';
+
+    allocated.forEach(seg => {
+      const row = document.createElement('div');
+      row.className = 'seg-row';
+
+      const dot = document.createElement('div');
+      dot.className = 'seg-dot';
+      dot.style.background = seg.color;
+
+      const nameDiv = document.createElement('div');
+      nameDiv.className = 'seg-name';
+      nameDiv.innerHTML = `${seg.name}<span class="seg-sub">${seg.sub}</span>`;
+
+      const ratioDiv = document.createElement('div');
+      ratioDiv.className = 'seg-ratio';
+      ratioDiv.textContent = `×${seg.ratio}`;
+
+      const pagesDiv = document.createElement('div');
+      pagesDiv.className = 'seg-pages';
+      pagesDiv.style.color = seg.color;
+      pagesDiv.textContent = seg.pages;
+
+      const unitDiv = document.createElement('div');
+      unitDiv.className = 'seg-unit';
+      unitDiv.textContent = '頁';
+
+      row.appendChild(dot);
+      row.appendChild(nameDiv);
+      row.appendChild(ratioDiv);
+      row.appendChild(pagesDiv);
+      row.appendChild(unitDiv);
+      segContainer.appendChild(row);
+    });
+  }
+
+  // ─── Events ──────────────────────────────────────────────────
+
+  document.getElementById('totalPages').addEventListener('input', render);
+  document.getElementById('totalPages').addEventListener('change', render);
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentMode = btn.dataset.mode;
+      render();
+    });
+  });
+
+  // Initial render
+  render();
+</script>
+</body>
+</html>
