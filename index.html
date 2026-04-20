@@ -29,6 +29,60 @@
     --seg-6: #7a5ab5;
   }
 
+  /* ── Light mode overrides ── */
+  body.light {
+    --bg: #f5f2eb;
+    --surface: #ede8dc;
+    --card: #e8e2d4;
+    --border: #ccc8bc;
+    --accent: #a07c2a;
+    --accent-dim: #7a5e1e;
+    --accent-glow: rgba(160,124,42,0.12);
+    --text-primary: #1a1814;
+    --text-secondary: #4a4438;
+    --text-muted: #8a8375;
+    --red: #b03020;
+    --green: #2e5e40;
+  }
+
+  body.light {
+    background-image:
+      radial-gradient(ellipse 60% 40% at 50% 0%, rgba(160,124,42,0.08) 0%, transparent 60%),
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 39px,
+        rgba(0,0,0,0.04) 39px,
+        rgba(0,0,0,0.04) 40px
+      );
+  }
+
+  /* ── Theme toggle button ── */
+  .theme-toggle {
+    position: fixed;
+    top: 1.2rem;
+    right: 1.2rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-secondary);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    padding: 0.4rem 0.7rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .theme-toggle:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .theme-toggle .icon { font-size: 0.9rem; }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
@@ -428,6 +482,10 @@
 </style>
 </head>
 <body>
+<button class="theme-toggle" id="themeToggle" onclick="toggleTheme()">
+  <span class="icon" id="themeIcon">☀️</span>
+  <span id="themeLabel">亮色</span>
+</button>
 <div class="container">
 
   <div class="header">
@@ -528,16 +586,19 @@
 
   function calcPages(base, segments) {
     const totalRatio = segments.reduce((s, seg) => s + seg.ratio, 0);
-    // Distribute pages, keeping track of remainders to fill up to base
+    // Work in half-page units (x2) so 0.5 becomes the minimum distributable unit
+    const half = base * 2;
     let allocated = segments.map(seg => ({
       ...seg,
-      pages: Math.floor(base * seg.ratio / totalRatio),
-      frac: (base * seg.ratio / totalRatio) % 1
+      halfPages: Math.floor(half * seg.ratio / totalRatio),
+      frac: (half * seg.ratio / totalRatio) % 1
     }));
-    let remainder = base - allocated.reduce((s, a) => s + a.pages, 0);
-    // Distribute remainder to highest fractional parts
+    let remainder = half - allocated.reduce((s, a) => s + a.halfPages, 0);
+    // Distribute remaining half-units to highest fractional parts
     allocated.sort((a, b) => b.frac - a.frac);
-    for (let i = 0; i < remainder; i++) allocated[i].pages += 1;
+    for (let i = 0; i < remainder; i++) allocated[i].halfPages += 1;
+    // Convert back to pages (allowing 0.5)
+    allocated = allocated.map(seg => ({ ...seg, pages: seg.halfPages / 2 }));
     // Restore original order
     const order = segments.map(s => s.key);
     allocated.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
@@ -581,7 +642,10 @@
     noticeEl.classList.add('visible');
 
     // Base info
-    document.getElementById('baseInfo').textContent = `基礎比例：${segments.map(s => s.ratio).join(' : ')}`;
+    const displayRatios = isFourMode
+      ? SEGMENTS_FOUR.map(s => s.ratio)
+      : [0.5, 1, 3, 2, 1, 0.5];
+    document.getElementById('baseInfo').textContent = `基礎比例：${displayRatios.join(' : ')}`;
 
     // Four page note
     document.getElementById('fourPageNote').classList.toggle('visible', isFourMode);
@@ -596,7 +660,7 @@
     barLabels.innerHTML = '';
 
     allocated.forEach(seg => {
-      const pct = (seg.pages / base * 100).toFixed(2);
+      const pct = (seg.pages / base * 100).toFixed(1);
       const bar = document.createElement('div');
       bar.className = 'bar-seg';
       bar.style.width = pct + '%';
@@ -630,12 +694,14 @@
 
       const ratioDiv = document.createElement('div');
       ratioDiv.className = 'seg-ratio';
-      ratioDiv.textContent = `×${seg.ratio}`;
+      const DISPLAY_RATIO = { intro: 0.5, rising: 1, conflict: 3, turn: 2, end: 1, epilogue: 0.5 };
+      const displayRatio = isFourMode ? seg.ratio : (DISPLAY_RATIO[seg.key] ?? seg.ratio);
+      ratioDiv.textContent = `×${displayRatio}`;
 
       const pagesDiv = document.createElement('div');
       pagesDiv.className = 'seg-pages';
       pagesDiv.style.color = seg.color;
-      pagesDiv.textContent = seg.pages;
+      pagesDiv.textContent = Number.isInteger(seg.pages) ? seg.pages : seg.pages.toFixed(1);
 
       const unitDiv = document.createElement('div');
       unitDiv.className = 'seg-unit';
@@ -663,6 +729,23 @@
       render();
     });
   });
+
+  // ── Theme toggle ──────────────────────────────────────────────
+  function toggleTheme() {
+    const isLight = document.body.classList.toggle('light');
+    document.getElementById('themeIcon').textContent = isLight ? '🌙' : '☀️';
+    document.getElementById('themeLabel').textContent = isLight ? '暗色' : '亮色';
+    try { localStorage.setItem('theme', isLight ? 'light' : 'dark'); } catch(e) {}
+  }
+
+  // Restore saved theme
+  try {
+    if (localStorage.getItem('theme') === 'light') {
+      document.body.classList.add('light');
+      document.getElementById('themeIcon').textContent = '🌙';
+      document.getElementById('themeLabel').textContent = '暗色';
+    }
+  } catch(e) {}
 
   // Initial render
   render();
